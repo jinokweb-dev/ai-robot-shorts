@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Rendered videos & large media
+output/
+*.mp4
+*.mov
+*.avi
+*.wav
+*.mp3
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
