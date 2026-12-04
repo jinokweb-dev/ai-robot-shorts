@@ -116,6 +116,19 @@ def get_audio_duration(ffmpeg_exe: str, audio_path: Path) -> float:
     return h * 3600 + m * 60 + s
 
 
+def run_ffmpeg(cmd: list[str]) -> None:
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"FFmpeg failed ({res.returncode}):\n{res.stderr}")
+
+
 def build_shorts(episode_json: Path, output_mp4: Path) -> None:
     data = json.loads(episode_json.read_text(encoding="utf-8"))
     voice = data.get("voice", DEFAULT_VOICE)
@@ -142,7 +155,7 @@ def build_shorts(episode_json: Path, output_mp4: Path) -> None:
             duration = scene.get("duration") or (get_audio_duration(ffmpeg_exe, audio_path) + 0.25)
             render_scene_image(img_path, text, frame_path)
 
-            subprocess.run(
+            run_ffmpeg(
                 [
                     ffmpeg_exe,
                     "-y",
@@ -150,17 +163,16 @@ def build_shorts(episode_json: Path, output_mp4: Path) -> None:
                     "-i", str(frame_path),
                     "-i", str(audio_path),
                     "-c:v", "libx264",
+                    "-threads", "2",
+                    "-preset", "veryfast",
+                    "-tune", "stillimage",
                     "-t", f"{duration:.3f}",
                     "-pix_fmt", "yuv420p",
                     "-r", str(FPS),
                     "-c:a", "aac",
                     "-b:a", "192k",
-                    "-shortest",
                     str(clip_path),
-                ],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                ]
             )
             clip_paths.append(clip_path)
 
@@ -170,7 +182,7 @@ def build_shorts(episode_json: Path, output_mp4: Path) -> None:
             encoding="utf-8",
         )
 
-        subprocess.run(
+        run_ffmpeg(
             [
                 ffmpeg_exe,
                 "-y",
@@ -179,10 +191,7 @@ def build_shorts(episode_json: Path, output_mp4: Path) -> None:
                 "-i", str(concat_list),
                 "-c", "copy",
                 str(output_mp4),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            ]
         )
 
     print(f"Created Shorts video: {output_mp4}")
